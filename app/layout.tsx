@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { Poppins, Inter } from 'next/font/google';
 import './globals.css';
-import Header from '@/components/Header';
-import Footer from '@/components/Footer';
+import AuthHydration from '@/components/AuthHydration';
+import SiteChrome from '@/components/SiteChrome';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -17,23 +17,16 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Store - Multi-tenant Ecommerce',
-  description: 'Premium products delivered with excellence and care.',
+  title: 'Shopshoily | Independent store storefronts',
+  description: 'Tenant-scoped product storefronts for independent stores.',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className={`${poppins.variable} ${inter.variable} font-sans bg-white text-gray-900`}>
-        <Header />
-        <main className="min-h-screen">
-          {children}
-        </main>
-        <Footer />
+        <AuthHydration />
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   );

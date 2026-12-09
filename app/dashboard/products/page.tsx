@@ -1,422 +1,375 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import { productAPI, Product } from '@/lib/api';
-import { Loader2, Plus, Edit2, Trash2, ArrowLeft } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Edit3, Eye, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { PaginatedResponse, Product, productAPI } from '@/lib/api';
+import { getApiErrorMessage } from '@/lib/api-errors';
+import DataTable from '@/components/dashboard/DataTable';
+import EmptyState from '@/components/dashboard/EmptyState';
+
+const PAGE_SIZE = 10;
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export default function DashboardProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const router = useRouter();
+  const [response, setResponse] = useState<PaginatedResponse<Product> | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    price: '',
-    sku: '',
-    stockQuantity: '',
-    category: '',
-    imageUrl: '',
-    isActive: true,
-  });
+  const [errorMessage, setErrorMessage] = useState('');
+  const [page, setPage] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [sort, setSort] = useState('name-asc');
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
-    fetchProducts();
-  }, []);
+    let active = true;
+    productAPI
+      .getAll(page, PAGE_SIZE)
+      .then((result) => {
+        if (active) setResponse(result);
+      })
+      .catch((error: unknown) => {
+        if (active) setErrorMessage(getApiErrorMessage(error, 'Could not load products.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      const response = await productAPI.getAll(0, 100);
-      setProducts(response.content);
-    } catch (error) {
-      console.error('Failed to fetch products:', error);
-      toast.error('Failed to load products');
-    } finally {
-      setLoading(false);
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, [page, reloadKey]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target as any;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value,
-    }));
-  };
+  const categories = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (response?.content ?? [])
+            .map((product) => product.category?.trim())
+            .filter((value): value is string => Boolean(value)),
+        ),
+      ).sort((first, second) => first.localeCompare(second)),
+    [response],
+  );
 
-  const handleAddProduct = () => {
-    setEditingProduct(null);
-    setFormData({
-      name: '',
-      description: '',
-      price: '',
-      sku: '',
-      stockQuantity: '',
-      category: '',
-      imageUrl: '',
-      isActive: true,
+  const visibleProducts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const filtered = (response?.content ?? []).filter((product) => {
+      const matchesSearch =
+        !query ||
+        [product.name, product.sku, product.category ?? ''].some((value) =>
+          value.toLowerCase().includes(query),
+        );
+      return matchesSearch && (category === 'all' || product.category === category);
     });
-    setShowModal(true);
-  };
 
-  const handleEditProduct = (product: Product) => {
-    setEditingProduct(product);
-    setFormData({
-      name: product.name,
-      description: product.description,
-      price: product.price.toString(),
-      sku: product.sku,
-      stockQuantity: product.stockQuantity.toString(),
-      category: product.category,
-      imageUrl: product.imageUrl,
-      isActive: product.isActive,
-    });
-    setShowModal(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!formData.name || !formData.price || !formData.sku) {
-      toast.error('Please fill in all required fields');
-      return;
-    }
-
-    try {
-      const productData = {
-        name: formData.name,
-        description: formData.description,
-        price: parseFloat(formData.price),
-        sku: formData.sku,
-        stockQuantity: parseInt(formData.stockQuantity) || 0,
-        category: formData.category,
-        imageUrl: formData.imageUrl,
-        isActive: formData.isActive,
-      };
-
-      if (editingProduct) {
-        await productAPI.update(editingProduct.id, productData);
-        toast.success('Product updated successfully');
-      } else {
-        await productAPI.create(productData);
-        toast.success('Product created successfully');
+    return filtered.sort((first, second) => {
+      switch (sort) {
+        case 'name-desc':
+          return second.name.localeCompare(first.name);
+        case 'price-asc':
+          return first.price - second.price;
+        case 'price-desc':
+          return second.price - first.price;
+        case 'stock-asc':
+          return first.stockQuantity - second.stockQuantity;
+        case 'stock-desc':
+          return second.stockQuantity - first.stockQuantity;
+        default:
+          return first.name.localeCompare(second.name);
       }
+    });
+  }, [category, response, search, sort]);
 
-      setShowModal(false);
-      fetchProducts();
-    } catch (error) {
-      console.error('Failed to save product:', error);
-      toast.error('Failed to save product');
-    }
-  };
+  const handleDelete = async (product: Product) => {
+    const confirmed = window.confirm(`Delete "${product.name}"? This action cannot be undone.`);
+    if (!confirmed) return;
 
-  const handleDeleteProduct = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this product?')) {
-      return;
-    }
-
+    setDeletingId(product.id);
     try {
-      await productAPI.delete(id);
-      toast.success('Product deleted successfully');
-      fetchProducts();
+      await productAPI.delete(product.id);
+      toast.success('Product deleted.');
+      if ((response?.content.length ?? 0) === 1 && page > 0) {
+        setLoading(true);
+        setErrorMessage('');
+        setPage((current) => current - 1);
+      } else {
+        setLoading(true);
+        setErrorMessage('');
+        setReloadKey((current) => current + 1);
+      }
     } catch (error) {
-      console.error('Failed to delete product:', error);
-      toast.error('Failed to delete product');
+      toast.error(getApiErrorMessage(error, 'Could not delete this product.'));
+    } finally {
+      setDeletingId(null);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <Link href="/dashboard" className="flex items-center gap-2 text-amber-600 hover:text-amber-700 mb-4">
-              <ArrowLeft className="w-4 h-4" />
-              Back to Dashboard
-            </Link>
-            <h1 className="text-3xl font-bold text-gray-900">Products</h1>
-            <p className="text-gray-600">Manage your product catalog</p>
-          </div>
-          <button
-            onClick={handleAddProduct}
-            className="flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 px-4 rounded-lg transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Add Product
-          </button>
+    <div className="space-y-7">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium text-emerald-700">Catalog</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Products</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Manage the products returned for your current tenant.
+          </p>
         </div>
-
-        {loading && (
-          <div className="flex justify-center items-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
-          </div>
-        )}
-
-        {!loading && products.length > 0 && (
-          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                      Product
-                    </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                      SKU
-                    </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                      Category
-                    </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                      Price
-                    </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                      Stock
-                    </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                      Status
-                    </th>
-                    <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {products.map((product) => (
-                    <tr key={product.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          {product.imageUrl && (
-                            <img
-                              src={product.imageUrl}
-                              alt={product.name}
-                              className="w-10 h-10 rounded object-cover"
-                            />
-                          )}
-                          <div>
-                            <p className="font-medium text-gray-900">{product.name}</p>
-                            <p className="text-xs text-gray-600 line-clamp-1">
-                              {product.description}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">
-                        {product.sku}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">
-                        {product.category}
-                      </td>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                        ${product.price.toFixed(2)}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">
-                        {product.stockQuantity}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span
-                          className={`text-xs font-medium px-2 py-1 rounded-full ${
-                            product.isActive
-                              ? 'bg-green-100 text-green-700'
-                              : 'bg-red-100 text-red-700'
-                          }`}
-                        >
-                          {product.isActive ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleEditProduct(product)}
-                            className="p-2 hover:bg-blue-50 rounded transition-colors text-blue-600"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProduct(product.id)}
-                            className="p-2 hover:bg-red-50 rounded transition-colors text-red-600"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {!loading && products.length === 0 && (
-          <div className="text-center py-20 bg-white rounded-lg border border-gray-200">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">
-              No products yet
-            </h2>
-            <p className="text-gray-600 mb-6">
-              Start by adding your first product to the catalog.
-            </p>
-            <button
-              onClick={handleAddProduct}
-              className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 px-4 rounded-lg transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add Product
-            </button>
-          </div>
-        )}
+        <Link
+          href="/dashboard/products/new"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+        >
+          <Plus size={17} /> Add product
+        </Link>
       </div>
 
-      {/* Product Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-900">
-                {editingProduct ? 'Edit Product' : 'Add Product'}
-              </h2>
-              <button
-                onClick={() => setShowModal(false)}
-                className="text-gray-600 hover:text-gray-900"
+      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 md:flex-row md:items-center md:justify-between md:p-5">
+          <div className="relative w-full md:max-w-sm">
+            <Search
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search this page by name, SKU…"
+              aria-label="Search current product page"
+              className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+            />
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <label className="flex items-center gap-2 text-sm text-slate-500">
+              Category
+              <select
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500"
               >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Product Name *
-                  </label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    SKU *
-                  </label>
-                  <input
-                    type="text"
-                    name="sku"
-                    value={formData.sku}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Description
-                </label>
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleInputChange}
-                  rows={4}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Price *
-                  </label>
-                  <input
-                    type="number"
-                    name="price"
-                    value={formData.price}
-                    onChange={handleInputChange}
-                    step="0.01"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Stock Quantity
-                  </label>
-                  <input
-                    type="number"
-                    name="stockQuantity"
-                    value={formData.stockQuantity}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Category
-                  </label>
-                  <input
-                    type="text"
-                    name="category"
-                    value={formData.category}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Image URL
-                  </label>
-                  <input
-                    type="url"
-                    name="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="isActive"
-                  checked={formData.isActive}
-                  onChange={handleInputChange}
-                  className="w-4 h-4 rounded border-gray-300"
-                />
-                <label className="text-sm font-medium text-gray-700">
-                  Active
-                </label>
-              </div>
-
-              <div className="flex gap-4 pt-4 border-t border-gray-200">
-                <button
-                  type="submit"
-                  className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 rounded-lg transition-colors"
-                >
-                  {editingProduct ? 'Update Product' : 'Create Product'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 border border-gray-300 text-gray-700 font-medium py-2 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+                <option value="all">All on this page</option>
+                {categories.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-500">
+              Sort
+              <select
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-emerald-500"
+              >
+                <option value="name-asc">Name A–Z</option>
+                <option value="name-desc">Name Z–A</option>
+                <option value="price-asc">Price low to high</option>
+                <option value="price-desc">Price high to low</option>
+                <option value="stock-asc">Stock low to high</option>
+                <option value="stock-desc">Stock high to low</option>
+              </select>
+            </label>
           </div>
         </div>
-      )}
+
+        <div className="border-b border-slate-100 px-4 py-3 text-xs leading-5 text-slate-500 md:px-5">
+          Search, category filtering, and sorting apply to the currently loaded page only. The
+          backend list API does not provide those filters or inactive-product results. Prices are
+          displayed without a currency because the API does not return one.
+        </div>
+
+        {loading ? (
+          <div className="flex min-h-64 items-center justify-center">
+            <Loader2 className="h-7 w-7 animate-spin text-emerald-600" />
+          </div>
+        ) : errorMessage ? (
+          <div className="p-5">
+            <EmptyState title="Could not load products" description={errorMessage} />
+            <div className="mt-4 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setErrorMessage('');
+                  setReloadKey((current) => current + 1);
+                }}
+                className="text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : !visibleProducts.length ? (
+          <div className="p-5">
+            <EmptyState
+              title={response?.content.length ? 'No matching products' : 'No active products'}
+              description={
+                response?.content.length
+                  ? 'Try another search or category. Filters only cover the current backend page.'
+                  : 'The API returned no active products for this tenant page.'
+              }
+              action={
+                !response?.content.length ? (
+                  <Link
+                    href="/dashboard/products/new"
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white"
+                  >
+                    <Plus size={16} /> Create product
+                  </Link>
+                ) : undefined
+              }
+            />
+          </div>
+        ) : (
+          <DataTable
+            columns={[
+              {
+                label: 'Product',
+                render: (product) => (
+                  <div className="flex min-w-48 items-center gap-3">
+                    {product.imageUrl && isHttpUrl(product.imageUrl) ? (
+                      <Image
+                        src={product.imageUrl}
+                        alt=""
+                        width={44}
+                        height={44}
+                        unoptimized
+                        className="h-11 w-11 rounded-lg object-cover ring-1 ring-slate-200"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-500">
+                        {product.name.slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{product.name}</p>
+                      <p className="mt-1 max-w-56 truncate text-xs text-slate-500">
+                        {product.description || 'No description'}
+                      </p>
+                    </div>
+                  </div>
+                ),
+              },
+              { label: 'SKU', render: (product) => product.sku },
+              { label: 'Category', render: (product) => product.category || '—' },
+              { label: 'Price', render: (product) => product.price.toFixed(2) },
+              {
+                label: 'Stock',
+                render: (product) => (
+                  <span
+                    className={
+                      product.stockQuantity === 0 ? 'font-semibold text-rose-600' : 'text-slate-600'
+                    }
+                  >
+                    {product.stockQuantity}
+                  </span>
+                ),
+              },
+              {
+                label: 'Status',
+                render: (product) => (
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      product.isActive
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {product.isActive ? 'Active' : 'Inactive'}
+                  </span>
+                ),
+              },
+              {
+                label: 'Actions',
+                className: 'text-right',
+                render: (product) => (
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      aria-label={`View ${product.name}`}
+                      onClick={() => router.push(`/dashboard/products/${product.id}`)}
+                      className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      <Eye size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${product.name}`}
+                      onClick={() => router.push(`/dashboard/products/${product.id}/edit`)}
+                      className="rounded-lg p-2 text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700"
+                    >
+                      <Edit3 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${product.name}`}
+                      disabled={deletingId === product.id}
+                      onClick={() => void handleDelete(product)}
+                      className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                    >
+                      {deletingId === product.id ? (
+                        <Loader2 size={16} className="animate-spin" />
+                      ) : (
+                        <Trash2 size={16} />
+                      )}
+                    </button>
+                  </div>
+                ),
+              },
+            ]}
+            rows={visibleProducts}
+            emptyMessage="No products match the current page filters."
+          />
+        )}
+
+        {!loading && !errorMessage && response && response.totalPages > 1 && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
+            <p className="text-sm text-slate-500">
+              Page {response.number + 1} of {response.totalPages} · {response.totalElements} active
+              products
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={response.first}
+                onClick={() => {
+                  setLoading(true);
+                  setErrorMessage('');
+                  setPage((current) => Math.max(0, current - 1));
+                }}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={response.last}
+                onClick={() => {
+                  setLoading(true);
+                  setErrorMessage('');
+                  setPage((current) => current + 1);
+                }}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

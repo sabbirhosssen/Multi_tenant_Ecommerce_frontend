@@ -1,28 +1,39 @@
-import axios, { AxiosInstance } from "axios";
+import axios, { AxiosInstance } from 'axios';
 
 // Types
 export interface Product {
   id: number;
   name: string;
-  description: string;
+  description: string | null;
   price: number;
   sku: string;
   stockQuantity: number;
-  category: string;
-  imageUrl: string;
+  category: string | null;
+  imageUrl: string | null;
   isActive: boolean;
-  tenantId?: string;
+  tenantId: number;
   createdAt?: string;
   updatedAt?: string;
 }
 
+export interface ProductInput {
+  name: string;
+  description: string | null;
+  price: number;
+  sku: string;
+  stockQuantity: number;
+  category: string | null;
+  imageUrl: string | null;
+  isActive: boolean;
+}
+
 export interface Tenant {
-  id: string;
+  id: number;
   name: string;
   subdomain: string;
-  logo?: string;
-  primaryColor?: string;
-  secondaryColor?: string;
+  logo: string | null;
+  primaryColor: string | null;
+  secondaryColor: string | null;
   isActive: boolean;
 }
 
@@ -30,23 +41,94 @@ export interface PaginatedResponse<T> {
   content: T[];
   totalElements: number;
   totalPages: number;
-  currentPage: number;
-  pageSize: number;
+  number: number;
+  size: number;
+  numberOfElements: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
+  currentPage?: number;
+  pageSize?: number;
 }
 
-// Get tenant from subdomain
-export function getTenantFromHost(): string {
-  if (typeof window === "undefined") return "default";
+export interface UserProfile {
+  id: number;
+  email: string;
+  fullName: string;
+  phone?: string | null;
+  role: 'CUSTOMER' | 'ADMIN';
+  emailVerified: boolean;
+  createdAt: string;
+}
 
-  const host = window.location.hostname;
-  const parts = host.split(".");
+export interface AuthResponse {
+  token: string;
+  tokenType: string;
+  expiresInMs: number;
+  user: UserProfile;
+}
 
-  // If subdomain exists (e.g., store1.localhost or store1.example.com)
-  if (parts.length > 2 || (parts.length === 2 && !host.includes("localhost"))) {
-    return parts[0];
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  fullName: string;
+  phone?: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface Business {
+  id: number;
+  name: string;
+  description: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  logoUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BusinessRequest {
+  name: string;
+  description?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  logoUrl?: string;
+}
+
+export function normalizeTenantSubdomain(value: string | undefined): string | null {
+  const subdomain = value?.trim().toLowerCase();
+  return subdomain && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain) ? subdomain : null;
+}
+
+export function getTenantFromHost(): string | null {
+  if (typeof window === 'undefined') return null;
+
+  const host = window.location.hostname.toLowerCase();
+  if (host === 'www.shopshoily.com') return null;
+  for (const domain of ['localhost', 'shopshoily.com']) {
+    const suffix = `.${domain}`;
+    if (host.endsWith(suffix)) {
+      return normalizeTenantSubdomain(host.slice(0, -suffix.length));
+    }
   }
 
-  return "default";
+  return null;
+}
+
+export function isPlatformHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host === 'localhost' || host === 'shopshoily.com' || host === 'www.shopshoily.com';
 }
 
 // Create API client
@@ -55,31 +137,67 @@ class APIClient {
   private baseURL: string;
 
   constructor() {
-    this.baseURL =
+    const backendOrigin =
+      process.env.NEXT_PUBLIC_API_URL ||
       process.env.NEXT_PUBLIC_BACKEND_URL ||
-      "http://hairshop.localhost:8080/api";
+      'http://localhost:8080';
+    this.baseURL = `${backendOrigin.replace(/\/+$/, '').replace(/\/api$/i, '')}/api`;
 
     this.client = axios.create({
       baseURL: this.baseURL,
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
 
-    // Add tenant header to all requests
     this.client.interceptors.request.use((config) => {
-      const tenant = getTenantFromHost();
-      config.headers["X-Tenant-Subdomain"] = tenant;
+      const isAuthRequest = config.url?.startsWith('/auth/') ?? false;
+      if (typeof window !== 'undefined') {
+        const token = window.localStorage.getItem('auth-token');
+        if (token && !isAuthRequest) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+
+        const hostTenant = getTenantFromHost();
+        const configuredTenantHeader = config.headers['X-Tenant-Subdomain'];
+        const configuredTenant =
+          typeof configuredTenantHeader === 'string'
+            ? normalizeTenantSubdomain(configuredTenantHeader)
+            : null;
+        const authenticatedTenant =
+          token &&
+          !isAuthRequest &&
+          normalizeTenantSubdomain(
+            window.localStorage.getItem('auth-tenant-subdomain') ?? undefined,
+          );
+        const tenant = hostTenant || configuredTenant || authenticatedTenant;
+        if (tenant) {
+          config.headers['X-Tenant-Subdomain'] = tenant;
+        }
+      }
+
       return config;
     });
+
+    this.client.interceptors.response.use(
+      (response) => response,
+      (error: unknown) => {
+        if (
+          axios.isAxiosError(error) &&
+          error.response?.status === 401 &&
+          typeof window !== 'undefined' &&
+          error.config?.headers?.Authorization &&
+          !error.config.url?.startsWith('/auth/')
+        ) {
+          window.dispatchEvent(new Event('auth:unauthorized'));
+        }
+
+        return Promise.reject(error);
+      },
+    );
   }
 
   // Products
-  async getProducts(
-    page: number = 0,
-    size: number = 12,
-  ): Promise<PaginatedResponse<Product>> {
-    const response = await this.client.get("/products", {
+  async getProducts(page: number = 0, size: number = 12): Promise<PaginatedResponse<Product>> {
+    const response = await this.client.get('/products', {
       params: { page, size },
     });
     return response.data;
@@ -95,18 +213,18 @@ class APIClient {
     page: number = 0,
     size: number = 12,
   ): Promise<PaginatedResponse<Product>> {
-    const response = await this.client.get(`/products/category/${category}`, {
+    const response = await this.client.get(`/products/category/${encodeURIComponent(category)}`, {
       params: { page, size },
     });
     return response.data;
   }
 
-  async createProduct(product: Omit<Product, "id">): Promise<Product> {
-    const response = await this.client.post("/products", product);
+  async createProduct(product: ProductInput): Promise<Product> {
+    const response = await this.client.post('/products', product);
     return response.data;
   }
 
-  async updateProduct(id: number, product: Partial<Product>): Promise<Product> {
+  async updateProduct(id: number, product: ProductInput): Promise<Product> {
     const response = await this.client.put(`/products/${id}`, product);
     return response.data;
   }
@@ -117,18 +235,61 @@ class APIClient {
 
   // Tenants
   async getCurrentTenant(): Promise<Tenant> {
-    try {
-      const response = await this.client.get("/tenants/current");
-      return response.data;
-    } catch (error) {
-      // Return default tenant if endpoint not available
-      return {
-        id: "default",
-        name: "Store",
-        subdomain: "default",
-        isActive: true,
-      };
+    const response = await this.client.get('/tenants/current');
+    return response.data;
+  }
+
+  async register(request: RegisterRequest, tenantSubdomain: string): Promise<AuthResponse> {
+    const tenant = normalizeTenantSubdomain(tenantSubdomain);
+    if (!tenant) {
+      throw new Error('Enter a valid store subdomain to create an account.');
     }
+
+    const response = await this.client.post('/auth/register', request, {
+      headers: { 'X-Tenant-Subdomain': tenant },
+    });
+    return response.data;
+  }
+
+  async login(request: LoginRequest, tenantSubdomain: string): Promise<AuthResponse> {
+    const tenant = normalizeTenantSubdomain(tenantSubdomain);
+    if (!tenant) {
+      throw new Error('Enter a valid store subdomain to sign in.');
+    }
+
+    const response = await this.client.post('/auth/login', request, {
+      headers: { 'X-Tenant-Subdomain': tenant },
+    });
+    return response.data;
+  }
+
+  async getProfile(): Promise<UserProfile> {
+    const response = await this.client.get('/profile');
+    return response.data;
+  }
+
+  async updateProfile(request: { fullName: string; phone?: string }): Promise<UserProfile> {
+    const response = await this.client.put('/profile', request);
+    return response.data;
+  }
+
+  async changePassword(request: { currentPassword: string; newPassword: string }): Promise<void> {
+    await this.client.put('/profile/password', request);
+  }
+
+  async getBusiness(): Promise<Business> {
+    const response = await this.client.get('/business');
+    return response.data;
+  }
+
+  async createBusiness(request: BusinessRequest): Promise<Business> {
+    const response = await this.client.post('/business', request);
+    return response.data;
+  }
+
+  async updateBusiness(request: BusinessRequest): Promise<Business> {
+    const response = await this.client.put('/business', request);
+    return response.data;
   }
 }
 
@@ -140,12 +301,31 @@ export const productAPI = {
   getById: (id: number) => apiClient.getProductById(id),
   getByCategory: (category: string, page: number, size: number) =>
     apiClient.getProductsByCategory(category, page, size),
-  create: (product: Omit<Product, "id">) => apiClient.createProduct(product),
-  update: (id: number, product: Partial<Product>) =>
-    apiClient.updateProduct(id, product),
+  create: (product: ProductInput) => apiClient.createProduct(product),
+  update: (id: number, product: ProductInput) => apiClient.updateProduct(id, product),
   delete: (id: number) => apiClient.deleteProduct(id),
 };
 
 export const tenantAPI = {
   getCurrent: () => apiClient.getCurrentTenant(),
+};
+
+export const authAPI = {
+  register: (request: RegisterRequest, tenantSubdomain: string) =>
+    apiClient.register(request, tenantSubdomain),
+  login: (request: LoginRequest, tenantSubdomain: string) =>
+    apiClient.login(request, tenantSubdomain),
+};
+
+export const profileAPI = {
+  get: () => apiClient.getProfile(),
+  update: (request: { fullName: string; phone?: string }) => apiClient.updateProfile(request),
+  changePassword: (request: { currentPassword: string; newPassword: string }) =>
+    apiClient.changePassword(request),
+};
+
+export const businessAPI = {
+  get: () => apiClient.getBusiness(),
+  create: (request: BusinessRequest) => apiClient.createBusiness(request),
+  update: (request: BusinessRequest) => apiClient.updateBusiness(request),
 };
