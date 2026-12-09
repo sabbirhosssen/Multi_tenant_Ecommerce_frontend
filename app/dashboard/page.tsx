@@ -1,7 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import EmptyState from '@/components/dashboard/EmptyState';
+import StatCard from '@/components/dashboard/StatCard';
+import {
+  Business,
+  businessAPI,
+  PaginatedResponse,
+  Product,
+  productAPI,
+  Tenant,
+  tenantAPI,
+} from '@/lib/api';
+import { getApiErrorMessage } from '@/lib/api-errors';
 import {
   ArrowRight,
   Boxes,
@@ -11,19 +21,9 @@ import {
   ShoppingCart,
   Users,
 } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  businessAPI,
-  Business,
-  PaginatedResponse,
-  Product,
-  productAPI,
-  Tenant,
-  tenantAPI,
-} from '@/lib/api';
-import { getApiErrorMessage } from '@/lib/api-errors';
-import EmptyState from '@/components/dashboard/EmptyState';
-import StatCard from '@/components/dashboard/StatCard';
 
 export default function DashboardOverview() {
   const [products, setProducts] = useState<PaginatedResponse<Product> | null>(null);
@@ -133,7 +133,6 @@ export default function DashboardOverview() {
           Add product <ArrowRight size={16} />
         </Link>
       </div>
-
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <StatCard key={stat.label} {...stat} />

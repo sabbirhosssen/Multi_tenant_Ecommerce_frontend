@@ -5,12 +5,11 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, ShoppingCart } from 'lucide-react';
-import { toast } from 'sonner';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useStorefront } from '@/components/storefront/StorefrontProvider';
+import AddToCartButton from '@/components/storefront/AddToCartButton';
 import { Product, productAPI } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
-import { useCart } from '@/lib/store';
 
 export default function ProductDetail() {
   const params = useParams<{ id: string }>();
@@ -21,7 +20,6 @@ export default function ProductDetail() {
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const addItem = useCart((state) => state.addItem);
   const productId = Number(params.id);
   const validProductId = Number.isSafeInteger(productId) && productId > 0;
 
@@ -60,15 +58,6 @@ export default function ProductDetail() {
       active = false;
     };
   }, [status, tenant, validProductId, productId, retryCount]);
-
-  const handleAddToCart = () => {
-    if (!product) return;
-    if (addItem(product, quantity)) {
-      toast.success(`${product.name} added to cart`);
-    } else {
-      toast.error('The available quantity for this product is already in your cart.');
-    }
-  };
 
   if (!validProductId) {
     return (
@@ -227,16 +216,14 @@ export default function ProductDetail() {
                 className="w-24 rounded-xl border border-slate-300 px-3 py-3 text-center"
               />
             </label>
-            <button
-              type="button"
-              onClick={handleAddToCart}
+            <AddToCartButton
+              product={product}
+              quantity={quantity}
               disabled={product.stockQuantity <= 0}
+              label="Add to cart"
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-slate-300"
               style={{ backgroundColor: product.stockQuantity > 0 ? primaryColor : undefined }}
-            >
-              <ShoppingCart className="h-5 w-5" />
-              Add to cart
-            </button>
+            />
           </div>
           <p className="mt-4 text-xs leading-5 text-slate-500">
             Cart quantities use the last product data returned by the API. Stock is not reserved or

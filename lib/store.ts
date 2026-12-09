@@ -17,6 +17,7 @@ interface CartStore {
   addItem: (product: Product, quantity?: number) => boolean;
   removeItem: (productId: number) => void;
   updateQuantity: (productId: number, quantity: number) => void;
+  updateProduct: (product: Product) => void;
   clearCart: () => void;
   setTenantId: (tenantId: number) => void;
   setHasHydrated: (hasHydrated: boolean) => void;
@@ -38,7 +39,9 @@ export const useCart = create<CartStore>()(
             state.tenantId !== product.tenantId ||
             !Number.isInteger(quantity) ||
             quantity <= 0 ||
-            product.stockQuantity <= 0
+            quantity > product.stockQuantity ||
+            product.stockQuantity <= 0 ||
+            !product.isActive
           ) {
             return state;
           }
@@ -71,6 +74,7 @@ export const useCart = create<CartStore>()(
       },
 
       updateQuantity: (productId, quantity) => {
+        if (!Number.isInteger(quantity)) return;
         if (quantity <= 0) {
           get().removeItem(productId);
           return;
@@ -86,6 +90,25 @@ export const useCart = create<CartStore>()(
               : item,
           ),
         }));
+      },
+
+      updateProduct: (product) => {
+        set((state) => {
+          if (state.tenantId !== product.tenantId) return state;
+          return {
+            items: state.items.map((item) =>
+              item.product.id === product.id
+                ? {
+                    product,
+                    quantity:
+                      product.stockQuantity > 0
+                        ? Math.min(item.quantity, product.stockQuantity)
+                        : item.quantity,
+                  }
+                : item,
+            ),
+          };
+        });
       },
 
       clearCart: () => {

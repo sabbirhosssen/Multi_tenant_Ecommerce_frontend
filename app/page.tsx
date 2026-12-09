@@ -3,7 +3,7 @@
 import { useStorefront } from '@/components/storefront/StorefrontProvider';
 import { Product, productAPI } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
-import { useCart } from '@/lib/store';
+import AddToCartButton from '@/components/storefront/AddToCartButton';
 import {
   ArrowRight,
   LayoutDashboard,
@@ -11,12 +11,10 @@ import {
   Package,
   Search,
   ShieldCheck,
-  ShoppingCart,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 const PAGE_SIZE = 12;
 
@@ -31,7 +29,6 @@ export default function Home() {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [retryCount, setRetryCount] = useState(0);
-  const addItem = useCart((state) => state.addItem);
 
   useEffect(() => {
     if (status !== 'ready' || !tenant) return;
@@ -87,14 +84,6 @@ export default function Home() {
       ),
     );
   }, [products, search]);
-
-  const handleAddToCart = (product: Product) => {
-    if (addItem(product)) {
-      toast.success(`${product.name} added to cart`);
-    } else {
-      toast.error('The available quantity for this product is already in your cart.');
-    }
-  };
 
   if (status === 'platform') {
     return (
@@ -425,18 +414,15 @@ export default function Home() {
                           : 'Out of stock'}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleAddToCart(product)}
+                    <AddToCartButton
+                      product={product}
                       disabled={product.stockQuantity <= 0}
+                      label="Add"
                       className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-slate-300"
                       style={{
                         backgroundColor: product.stockQuantity > 0 ? primaryColor : undefined,
                       }}
-                    >
-                      <ShoppingCart className="h-4 w-4" />
-                      Add
-                    </button>
+                    />
                   </div>
                 </article>
               ))}
