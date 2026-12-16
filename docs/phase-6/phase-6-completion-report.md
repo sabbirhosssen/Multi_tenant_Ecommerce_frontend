@@ -1,13 +1,27 @@
 # Phase 6 Completion Report
 
-Date: 2026-12-09
+Date: 2026-12-16
+
+## Phase 6 status update
+
+Guest checkout is now integrated with the verified `POST /api/orders/guest` backend contract.
+A real browser placement was executed against the live `clothshop` tenant:
+
+- Order reference: `ORD-20261216-MHTFXH`
+- Initial status: `PENDING`
+- Payment: COD
+- Initial payment status: `PENDING`
+- Total: `19.99 BDT`
+- Product: Classic T-Shirt × 1
+- Result: backend persisted the order and returned the confirmation response
+- Post-placement verification: the cart cleared and product `6` stock changed from `100` to `99`
 
 ## 1. Guest checkout implementation
 
 Added a guest-facing `/checkout` page. No login, registration, customer account, or customer JWT is
-required. The form validates delivery details locally and explicitly states that no data is sent
-while guest-order APIs are unavailable. Order submission is disabled; no order success page or
-confirmation is fabricated.
+required. The form validates the shipping fields locally, sends only product IDs and quantities
+plus shipping/payment details to the verified guest endpoint, and displays success only after the
+backend returns a confirmed order reference.
 
 ## 2. Add-to-cart redirect
 
@@ -43,21 +57,16 @@ claim is generated.
 
 ## 7. COD implementation
 
-COD is identified only as the planned initial payment method. It is not presented as enabled or
-supported because the backend has no verified payment method/order contract. No card data is
-collected.
+The backend supports only `COD`. The placement request sends `paymentMethod: "COD"`. A successful
+response returned `paymentStatus: "PENDING"` and did not mark COD paid. No card data or online
+gateway is collected or integrated.
 
 ## 8. Order API verification
 
-The verified backend inventory at commit
-[`1314786ba8600a12c55917f1674fe7abba3bff13`](https://github.com/sabbirhosssen/Multi_tenant_Ecommerce_backend/tree/1314786ba8600a12c55917f1674fe7abba3bff13)
-contains tenant-scoped catalog and profile APIs but no guest order, order detail/list/status,
-shipping, payment/COD, phone verification, or fraud-check contract. The exact mapping and response
-limitations are in [order-shipping-api-mapping.md](./order-shipping-api-mapping.md).
-
-Anonymous `GET` probes to `/api/orders`, `/api/checkout`, `/api/payments`, `/api/shipping`, and
-`/api/fraud-check` returned `401 {"status":401,"message":"Authentication required"}`. This security
-response does not prove that the paths are valid routes. No write request was sent.
+The verified backend source now exposes public `POST /api/orders/guest` and ADMIN
+`GET /api/orders` / `GET /api/orders/{id}` contracts. Guest placement requires the tenant
+filter/header and an `Idempotency-Key`. The exact request/response mapping is in
+[order-shipping-api-mapping.md](./order-shipping-api-mapping.md).
 
 ## 9. Courier integration preparation
 
@@ -79,10 +88,10 @@ backend secret store after secure backend support is provided.
 
 Read-only backend checks on 2026-12-09:
 
-| Tenant | `GET /api/tenants/current` | Returned tenant ID | `GET /api/products?page=0&size=1` | Returned product tenant ID |
-| --- | ---: | ---: | ---: | ---: |
-| `hairshop` | `200` | `1` | `200` | `1` |
-| `clothshop` | `200` | `2` | `200` | `2` |
+| Tenant      | `GET /api/tenants/current` | Returned tenant ID | `GET /api/products?page=0&size=1` | Returned product tenant ID |
+| ----------- | -------------------------: | -----------------: | --------------------------------: | -------------------------: |
+| `hairshop`  |                      `200` |                `1` |                             `200` |                        `1` |
+| `clothshop` |                      `200` |                `2` |                             `200` |                        `2` |
 
 Cross-tenant product-detail probes returned `404`: product ID `6` under `hairshop` and product ID
 `2` under `clothshop`.
@@ -97,13 +106,16 @@ Browser smoke checks at `hairshop.localhost:3000` and `clothshop.localhost:3000`
 - Bangladeshi phone format validation rejected an invalid number and normalized a valid local
   number to `+8801712345678`.
 
-No order submission or cross-tenant order visibility test is possible because no order API exists.
+Guest order placement was successfully verified once for `clothshop` on 2026-12-16. Cross-tenant
+product isolation was also reverified with live catalog/detail requests.
 
 ## 14. Files changed
 
 - `app/cart/page.tsx`
 - `app/checkout/page.tsx`
+- `app/dashboard/orders/page.tsx`
 - `app/dashboard/orders/[id]/page.tsx`
+- `lib/api.ts`
 - `app/dashboard/settings/page.tsx`
 - `app/page.tsx`
 - `app/products/[id]/page.tsx`
@@ -128,29 +140,30 @@ The pre-existing working-tree modification in `app/dashboard/page.tsx` was not c
   product `tenantId` `2`.
 - `GET /api/products/6` with `X-Tenant-Subdomain: hairshop`: `404`.
 - `GET /api/products/2` with `X-Tenant-Subdomain: clothshop`: `404`.
-- Anonymous GET probes for the order/checkout/payment/shipping/fraud paths: `401` with
-  `{"status":401,"message":"Authentication required"}`. The response is inconclusive about route
-  existence.
-- No order, payment, address, courier, or other write request was sent.
+- Guest order placement to `POST /api/orders/guest` on `clothshop`: `201` confirmed, order reference
+  `ORD-20261216-MHTFXH`, status `PENDING`, COD payment status `PENDING`, total `19.99 BDT`.
+- Product `GET /api/products/6` after placement: `200`, stock changed from `100` to `99`.
+- Unknown tenant guest checkout: `404 {"status":404,"message":"Tenant not found"}`.
+- Unavailable product guest checkout: `400 {"status":400,"message":"One or more products are not available"}`.
+- CORS preflight for `clothshop.localhost:3000`: `200`, allowing `Idempotency-Key`.
 
 ## 16. Quality checks
 
 - `pnpm run typecheck` — passed.
 - `pnpm run lint` — passed.
-- `pnpm run build` — passed.
+- `pnpm run build` — passed in an isolated source copy.
 - `git diff --check` — passed.
-- No automated test files or `test` package script are present; browser smoke checks were used for
-  the changed storefront interactions.
+- Browser smoke checks covered cart add/remove, checkout validation, a live COD placement,
+  confirmation, cart clearing, stock decrement, tenant separation, and mobile overflow.
 
 ## 17. Missing backend APIs
 
-Guest order creation and confirmation; order listing/details/status; shipping-address submission;
-server-side price, stock reservation, delivery charge, and total calculation; COD/payment status;
-phone verification; fraud checking; and secure courier quote/booking/tracking/status APIs.
+No order-status update endpoint, shipment-status endpoint, payment-provider endpoint, OTP/phone
+verification contract, fraud-check contract, or secure courier contract was found. COD remains
+initially `PENDING` and is not marked paid.
 
 ## 18. Blocked tests
 
-Real order placement, duplicate-order/idempotency behavior, COD acceptance, shipping persistence,
-order confirmation, ADMIN order visibility/status changes, phone verification/OTP, fraud provider
-results, courier quotes/bookings/tracking, and courier webhooks remain blocked until the backend
-contracts and secure implementations are supplied.
+ADMIN order list/detail rendering was implemented but credentialed dashboard visibility was not
+tested. Backend duplicate-idempotency behavior needs a repeated request with the same key. OTP,
+fraud, courier, and payment-provider integrations remain blocked by missing contracts.

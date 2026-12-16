@@ -105,6 +105,77 @@ export interface BusinessRequest {
   logoUrl?: string;
 }
 
+export interface GuestOrderItemRequest {
+  productId: number;
+  quantity: number;
+}
+
+export interface GuestOrderRequest {
+  customerName: string;
+  customerPhone: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  division: string;
+  district: string;
+  area: string;
+  address: string;
+  deliveryInstructions?: string;
+  paymentMethod: 'COD';
+  items: GuestOrderItemRequest[];
+}
+
+export interface GuestOrderShippingResponse {
+  recipientName: string;
+  recipientPhone: string;
+  division: string;
+  district: string;
+  area: string;
+  address: string;
+  deliveryInstructions: string | null;
+}
+
+export interface GuestOrderItemResponse {
+  productId: number;
+  productName: string;
+  sku: string;
+  imageUrl: string | null;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+}
+
+export interface GuestOrderResponse {
+  id: number;
+  orderReference: string;
+  status: 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+  paymentMethod: 'COD';
+  paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  customerName: string;
+  customerPhone: string;
+  shipping: GuestOrderShippingResponse | null;
+  items: GuestOrderItemResponse[];
+  subtotal: number;
+  shippingCharge: number;
+  totalAmount: number;
+  currency: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderSummaryResponse {
+  id: number;
+  orderReference: string;
+  customerName: string;
+  customerPhone: string;
+  shippingDistrict: string | null;
+  status: 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+  paymentMethod: 'COD';
+  paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  totalAmount: number;
+  currency: string;
+  createdAt: string;
+}
+
 export function normalizeTenantSubdomain(value: string | undefined): string | null {
   const subdomain = value?.trim().toLowerCase();
   return subdomain && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain) ? subdomain : null;
@@ -150,9 +221,10 @@ class APIClient {
 
     this.client.interceptors.request.use((config) => {
       const isAuthRequest = config.url?.startsWith('/auth/') ?? false;
+      const isGuestOrderRequest = config.url?.startsWith('/orders/guest') ?? false;
       if (typeof window !== 'undefined') {
         const token = window.localStorage.getItem('auth-token');
-        if (token && !isAuthRequest) {
+        if (token && !isAuthRequest && !isGuestOrderRequest) {
           config.headers.Authorization = `Bearer ${token}`;
         }
 
@@ -291,6 +363,37 @@ class APIClient {
     const response = await this.client.put('/business', request);
     return response.data;
   }
+
+  async placeGuestOrder(
+    request: GuestOrderRequest,
+    tenantSubdomain: string,
+    idempotencyKey: string,
+  ): Promise<GuestOrderResponse> {
+    const tenant = normalizeTenantSubdomain(tenantSubdomain);
+    if (!tenant) {
+      throw new Error('A valid store subdomain is required to place an order.');
+    }
+
+    const response = await this.client.post('/orders/guest', request, {
+      headers: {
+        'X-Tenant-Subdomain': tenant,
+        'Idempotency-Key': idempotencyKey,
+      },
+    });
+    return response.data;
+  }
+
+  async getOrders(status: string | undefined, page: number, size: number) {
+    const response = await this.client.get('/orders', {
+      params: { status, page, size },
+    });
+    return response.data as PaginatedResponse<OrderSummaryResponse>;
+  }
+
+  async getOrderById(id: number): Promise<GuestOrderResponse> {
+    const response = await this.client.get(`/orders/${id}`);
+    return response.data;
+  }
 }
 
 export const apiClient = new APIClient();
@@ -328,4 +431,12 @@ export const businessAPI = {
   get: () => apiClient.getBusiness(),
   create: (request: BusinessRequest) => apiClient.createBusiness(request),
   update: (request: BusinessRequest) => apiClient.updateBusiness(request),
+};
+
+export const orderAPI = {
+  placeGuest: (request: GuestOrderRequest, tenantSubdomain: string, idempotencyKey: string) =>
+    apiClient.placeGuestOrder(request, tenantSubdomain, idempotencyKey),
+  list: (status: string | undefined, page: number, size: number) =>
+    apiClient.getOrders(status, page, size),
+  getById: (id: number) => apiClient.getOrderById(id),
 };
