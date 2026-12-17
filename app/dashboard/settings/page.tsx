@@ -4,6 +4,7 @@ import axios from 'axios';
 import { FormEvent, useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import Link from 'next/link';
 import { businessAPI, Business, BusinessRequest } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
 import EmptyState from '@/components/dashboard/EmptyState';
@@ -148,6 +149,21 @@ export default function StoreSettingsPage() {
             These fields update the business profile for the already-resolved tenant. Store
             provisioning, subdomain changes, themes, currency, shipping, and publishing are not
             supported by the backend APIs.
+          </div>
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold text-slate-950">Create account for this store</p>
+              <p className="mt-1 text-sm leading-6 text-slate-600">
+                Open the tenant account registration page. Account roles are assigned by the
+                backend; this does not create or publish a new tenant.
+              </p>
+            </div>
+            <Link
+              href="/register"
+              className="shrink-0 inline-flex items-center justify-center rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+            >
+              Create account
+            </Link>
           </div>
           <form
             onSubmit={handleSubmit}

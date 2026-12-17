@@ -34,8 +34,8 @@ function SiteChromeContent({
 
   const isPlatformHome = status === 'platform' && pathname === '/';
   const isPlatformLogin = status === 'platform' && pathname === '/login';
-  const isPlatformRegister = status === 'platform' && pathname === '/register';
-  if (status === 'platform' && !isPlatformHome && !isPlatformLogin && !isPlatformRegister) {
+  const isPlatformCreateStore = status === 'platform' && pathname === '/create-store';
+  if (status === 'platform' && !isPlatformHome && !isPlatformLogin && !isPlatformCreateStore) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-16">
         <section className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-12">

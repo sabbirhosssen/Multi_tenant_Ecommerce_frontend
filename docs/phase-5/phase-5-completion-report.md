@@ -122,16 +122,15 @@ preserved. The registration page warns that the first tenant account can receive
   `/login?next=%2Fdashboard%2Fproducts`, preserving the requested route.
 - `localhost:3000/login` displays the sign-in form with a required store-subdomain field. The
   tenant subdomain is sent as `X-Tenant-Subdomain`, matching the verified backend login contract.
-- `localhost:3000/register` displays an account form requiring an existing store subdomain.
-  Registration uses the verified tenant-scoped endpoint; it does not create a tenant.
+- Set Up Your Store links to `/login?next=%2Fdashboard%2Fsettings`.
+- The platform host blocks `/register`; account creation is available only from an authenticated
+  tenant dashboard's Store Settings page. It uses the verified tenant-scoped registration endpoint
+  and does not create or publish a tenant.
 - After a successful backend registration response, the page displays the assigned role and a
   completion message, then redirects to `/login`. No returned token is stored or treated as a
   successful sign-in.
 - Set Up Your Store navigates to the homepage explanation that tenant provisioning, subdomain
   reservation, and publishing are unavailable; it does not create a tenant.
-- Browser verification confirmed the Create Account CTA links to `/register`; both platform and
-  tenant-host forms explain backend-assigned roles. The platform form requires the existing store
-  subdomain.
 - Registration form rendering was checked on desktop, tablet, and mobile for both `localhost` and
   `hairshop.localhost`; the platform form shows the subdomain field, the tenant form derives it from
   the hostname, and neither layout overflowed horizontally.
@@ -146,7 +145,6 @@ preserved. The registration page warns that the first tenant account can receive
 | Login tenant context       | The form sends the selected subdomain as `X-Tenant-Subdomain` and retains it with authenticated state for root-host dashboard requests.                                       |
 | Login redirect             | After successful login, the requested same-origin deep link is preserved or the user is sent to `/dashboard`.                                                                 |
 | Role protection            | The existing dashboard guard still requires `ADMIN`; a `CUSTOMER` login is routed to the dashboard but remains denied by that guard. Role behavior was not credential-tested. |
-| Create Account destination | The CTA points to `/register`; the form accepts an existing store subdomain and does not claim to provision a new tenant.                                                     |
 | Registration completion    | Implemented to display the backend-assigned role and completion message, then redirect to `/login`. No token is persisted; a real registration was not submitted.             |
 | Set Up Your Store behavior | The CTA scrolls to the honest limitation notice. No tenant-creation API or setup flow is simulated.                                                                           |
 | Tenant navigation          | Desktop and opened mobile navigation expose only Shop, About, and Cart.                                                                                                       |

@@ -4,14 +4,7 @@ import { useStorefront } from '@/components/storefront/StorefrontProvider';
 import { Product, productAPI } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
 import AddToCartButton from '@/components/storefront/AddToCartButton';
-import {
-  ArrowRight,
-  LayoutDashboard,
-  Loader2,
-  Package,
-  Search,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowRight, LayoutDashboard, Loader2, Package, Search, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -111,21 +104,14 @@ export default function Home() {
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  href="/register"
-                  className="inline-flex items-center justify-center rounded-full bg-amber-600 px-6 py-3 font-semibold text-white transition hover:bg-amber-700"
-                >
-                  Create Account
-                </Link>
-                <a
-                  href="#store-setup"
+                  href="/create-store"
                   className="inline-flex items-center justify-center rounded-full border border-white/30 px-6 py-3 font-semibold text-white transition hover:bg-white/10"
                 >
                   Set Up Your Store
-                </a>
+                </Link>
               </div>
               <p className="mt-4 max-w-xl text-sm leading-6 text-slate-400">
-                Sign in here using your store subdomain. Account registration still requires the
-                existing store&apos;s subdomain.
+                Sign in to an existing store or set up a new tenant with your owner account.
               </p>
             </div>
             <div className="rounded-3xl border border-white/15 bg-white/5 p-6 shadow-2xl backdrop-blur sm:p-8">
@@ -207,18 +193,18 @@ export default function Home() {
               Store setup
             </p>
             <h2 className="mt-3 text-2xl font-bold text-slate-950">
-              New store creation is not available from this page yet.
+              Set up an existing store through the owner dashboard.
             </h2>
             <p className="mt-4 leading-7 text-slate-600">
-              The current backend does not expose tenant creation, subdomain reservation, or store
-              publishing APIs. This button cannot create a store. For an existing tenant, open its
-              subdomain before signing in or registering.
+              Sign in as a tenant owner, then configure the business profile in Store Settings.
+              Tenant creation, subdomain reservation, publishing, and store-account provisioning are
+              not available through the public platform homepage.
             </p>
             <Link
-              href="/register"
+              href="/create-store"
               className="mt-6 inline-flex rounded-full border border-slate-300 px-5 py-3 font-semibold text-slate-800 transition hover:bg-slate-50"
             >
-              Register for an existing store
+              Set up a new store
             </Link>
           </div>
         </section>

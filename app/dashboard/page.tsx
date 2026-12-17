@@ -133,6 +133,69 @@ export default function DashboardOverview() {
           Add product <ArrowRight size={16} />
         </Link>
       </div>
+      <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 md:p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">
+              Store setup
+            </p>
+            <h2 className="mt-2 text-xl font-bold text-slate-950">
+              {business && products?.content.length
+                ? 'Your initial store setup is complete'
+                : 'Complete your initial store setup'}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+              Completion is based on real tenant data: a saved business profile and at least one
+              returned active product.
+            </p>
+          </div>
+          <div className="grid gap-2 text-sm sm:grid-cols-2 lg:min-w-[460px] lg:grid-cols-4">
+            {[
+              {
+                label: '1. Store profile',
+                done: Boolean(business),
+                href: '/dashboard/settings',
+              },
+              {
+                label: '2. Appearance',
+                done: false,
+                href: '/dashboard/settings',
+              },
+              {
+                label: '3. First product',
+                done: Boolean(products?.content.length),
+                href: '/dashboard/products/new',
+              },
+              {
+                label: '4. Complete',
+                done: Boolean(business && products?.content.length),
+                href: '/dashboard',
+              },
+            ].map((step) =>
+              step.done ? (
+                <Link
+                  key={step.label}
+                  href={step.href}
+                  className="rounded-xl border border-emerald-200 bg-white px-3 py-3 font-semibold text-emerald-700"
+                >
+                  ✓ {step.label}
+                </Link>
+              ) : (
+                <Link
+                  key={step.label}
+                  href={step.href}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-3 font-medium text-slate-600"
+                >
+                  {step.label}
+                  {step.label === '2. Appearance' && (
+                    <span className="mt-1 block text-xs text-slate-400">No supported API</span>
+                  )}
+                </Link>
+              ),
+            )}
+          </div>
+        </div>
+      </section>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <StatCard key={stat.label} {...stat} />

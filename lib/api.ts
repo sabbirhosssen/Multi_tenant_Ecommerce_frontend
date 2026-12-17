@@ -105,6 +105,26 @@ export interface BusinessRequest {
   logoUrl?: string;
 }
 
+export interface RegisterStoreRequest {
+  storeName: string;
+  subdomain: string;
+  ownerFullName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+  password: string;
+}
+
+export interface SubdomainAvailabilityResponse {
+  subdomain: string;
+  available: boolean;
+}
+
+export interface StoreRegistrationResponse {
+  storeName: string;
+  subdomain: string;
+  authentication: AuthResponse;
+}
+
 export interface GuestOrderItemRequest {
   productId: number;
   quantity: number;
@@ -383,6 +403,18 @@ class APIClient {
     return response.data;
   }
 
+  async checkSubdomain(subdomain: string): Promise<SubdomainAvailabilityResponse> {
+    const response = await this.client.get('/onboarding/check-subdomain', {
+      params: { subdomain },
+    });
+    return response.data;
+  }
+
+  async registerStore(request: RegisterStoreRequest): Promise<StoreRegistrationResponse> {
+    const response = await this.client.post('/onboarding/register-store', request);
+    return response.data;
+  }
+
   async getOrders(status: string | undefined, page: number, size: number) {
     const response = await this.client.get('/orders', {
       params: { status, page, size },
@@ -439,4 +471,9 @@ export const orderAPI = {
   list: (status: string | undefined, page: number, size: number) =>
     apiClient.getOrders(status, page, size),
   getById: (id: number) => apiClient.getOrderById(id),
+};
+
+export const onboardingAPI = {
+  checkSubdomain: (subdomain: string) => apiClient.checkSubdomain(subdomain),
+  registerStore: (request: RegisterStoreRequest) => apiClient.registerStore(request),
 };

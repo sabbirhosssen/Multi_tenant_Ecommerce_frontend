@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authAPI, normalizeTenantSubdomain } from '@/lib/api';
@@ -15,18 +14,21 @@ export default function LoginPage() {
   const setAuth = useAuth((state) => state.setAuth);
   const { status, subdomain } = useStorefront();
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
   const [form, setForm] = useState({ email: '', password: '' });
   const [tenantInput, setTenantInput] = useState('');
   const requiresTenantInput = status === 'platform';
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     const tenantSubdomain = subdomain || normalizeTenantSubdomain(tenantInput.trim().toLowerCase());
     if (!tenantSubdomain) {
       toast.error('Enter the store subdomain from your store URL.');
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
     try {
       const response = await authAPI.login(form, tenantSubdomain);
@@ -36,15 +38,28 @@ export default function LoginPage() {
         ? new URL(requestedPath, window.location.origin)
         : null;
 
-      toast.success('Signed in successfully');
       const safeRequestedPath =
         requestedUrl?.origin === window.location.origin
           ? `${requestedUrl.pathname}${requestedUrl.search}${requestedUrl.hash}`
           : null;
+      const requestedDashboard =
+        safeRequestedPath === '/dashboard' || safeRequestedPath?.startsWith('/dashboard/');
+      if (response.user.role !== 'ADMIN' && requestedDashboard) {
+        toast.error('This account does not have permission to access the business dashboard.');
+        router.replace('/');
+        return;
+      }
+      if (response.user.role !== 'ADMIN') {
+        toast.success('Signed in successfully');
+        router.replace('/');
+        return;
+      }
+      toast.success('Signed in successfully');
       router.replace(safeRequestedPath || '/dashboard');
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Email or password is incorrect.'));
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -107,12 +122,6 @@ export default function LoginPage() {
           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Sign in
         </button>
-        <p className="mt-5 text-center text-sm text-gray-600">
-          No account?{' '}
-          <Link href="/register" className="font-medium text-amber-600">
-            Create one
-          </Link>
-        </p>
       </form>
     </div>
   );
