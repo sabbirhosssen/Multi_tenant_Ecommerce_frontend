@@ -220,8 +220,8 @@ export function getTenantFromHost(): string | null {
   if (typeof window === 'undefined') return null;
 
   const host = window.location.hostname.toLowerCase();
-  if (host === 'www.shopshoily.com') return null;
-  for (const domain of ['localhost', 'shopshoily.com']) {
+  if (host === 'www.hairstylerbd.shop') return null;
+  for (const domain of ['localhost', 'www.hairstylerbd.shop', 'hairstylerbd.shop']) {
     const suffix = `.${domain}`;
     if (host.endsWith(suffix)) {
       return normalizeTenantSubdomain(host.slice(0, -suffix.length));
@@ -234,7 +234,7 @@ export function getTenantFromHost(): string | null {
 export function isPlatformHost(): boolean {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname.toLowerCase();
-  return host === 'localhost' || host === 'shopshoily.com' || host === 'www.shopshoily.com';
+  return host === 'localhost' || host === 'hairstylerbd.shop' || host === 'www.hairstylerbd.shop';
 }
 
 // Create API client
