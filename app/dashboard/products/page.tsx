@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Edit3, Eye, Loader2, Plus, Search, Trash2 } from 'lucide-react';
@@ -10,17 +9,9 @@ import { PaginatedResponse, Product, productAPI } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
 import DataTable from '@/components/dashboard/DataTable';
 import EmptyState from '@/components/dashboard/EmptyState';
+import ImagePreview from '@/components/images/ImagePreview';
 
 const PAGE_SIZE = 10;
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const protocol = new URL(value).protocol;
-    return protocol === 'http:' || protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 export default function DashboardProducts() {
   const router = useRouter();
@@ -240,14 +231,12 @@ export default function DashboardProducts() {
                 label: 'Product',
                 render: (product) => (
                   <div className="flex min-w-48 items-center gap-3">
-                    {product.imageUrl && isHttpUrl(product.imageUrl) ? (
-                      <Image
+                    {product.imageUrl ? (
+                      <ImagePreview
                         src={product.imageUrl}
                         alt=""
-                        width={44}
-                        height={44}
-                        unoptimized
-                        className="h-11 w-11 rounded-lg object-cover ring-1 ring-slate-200"
+                        variant="square"
+                        className="h-11 w-11 shrink-0 rounded-lg ring-1 ring-slate-200"
                       />
                     ) : (
                       <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-500">

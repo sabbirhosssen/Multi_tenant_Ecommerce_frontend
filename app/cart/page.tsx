@@ -6,7 +6,7 @@ import { productAPI } from '@/lib/api';
 import { useCart } from '@/lib/store';
 import axios from 'axios';
 import { ArrowLeft, ShoppingCart, Trash2 } from 'lucide-react';
-import Image from 'next/image';
+import ImagePreview from '@/components/images/ImagePreview';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -143,22 +143,11 @@ export default function Cart() {
                 key={product.id}
                 className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
               >
-                <div className="relative aspect-4/3 w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:aspect-square sm:h-28 sm:w-28">
-                  {product.imageUrl ? (
-                    <Image
-                      src={product.imageUrl}
-                      alt={product.name}
-                      fill
-                      unoptimized
-                      sizes="112px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                      No image
-                    </div>
-                  )}
-                </div>
+                <ImagePreview
+                  src={product.imageUrl}
+                  alt={product.name}
+                  className="w-full shrink-0 rounded-xl sm:w-28 sm:aspect-square"
+                />
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/products/${product.id}`}

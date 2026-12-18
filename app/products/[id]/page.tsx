@@ -2,12 +2,12 @@
 
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useStorefront } from '@/components/storefront/StorefrontProvider';
 import AddToCartButton from '@/components/storefront/AddToCartButton';
+import ProductImageGallery from '@/components/images/ProductImageGallery';
 import { Product, productAPI } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
 
@@ -134,23 +134,7 @@ export default function ProductDetail() {
       </Link>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <div className="relative aspect-square overflow-hidden rounded-3xl bg-slate-100">
-          {product.imageUrl ? (
-            <Image
-              src={product.imageUrl}
-              alt={product.name}
-              fill
-              unoptimized
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
-              priority
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-slate-400">
-              Product image not available
-            </div>
-          )}
-        </div>
+        <ProductImageGallery imageUrl={product.imageUrl} productName={product.name} />
 
         <div className="flex flex-col justify-center">
           {product.category && (

@@ -1,19 +1,18 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { Menu, ShoppingCart, X } from 'lucide-react';
 import { useState } from 'react';
 import { useStorefront } from '@/components/storefront/StorefrontProvider';
 import { useCart } from '@/lib/store';
+import ImagePreview from '@/components/images/ImagePreview';
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { status, tenant, business } = useStorefront();
   const cart = useCart();
   const storeName = business?.name || tenant?.name || 'Shopshoily';
-  const logo = business?.logoUrl || tenant?.logo;
-  const imageLogo = logo && /^(https?:\/\/|\/)/i.test(logo) ? logo : null;
+  const imageLogo = business?.logoUrl || tenant?.logo;
   const primaryColor = tenant?.primaryColor || '#172554';
   const cartCount = cart.hasHydrated ? cart.getTotalItems() : 0;
 
@@ -62,13 +61,11 @@ export default function Header() {
             aria-label={`${storeName} home`}
           >
             {imageLogo ? (
-              <Image
+              <ImagePreview
                 src={imageLogo}
                 alt=""
-                width={44}
-                height={44}
-                unoptimized
-                className="h-11 w-11 rounded-xl object-cover"
+                variant="square"
+                className="h-11 w-11 shrink-0 rounded-xl"
               />
             ) : (
               <span

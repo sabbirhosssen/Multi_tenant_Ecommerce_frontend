@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import ProductImageGallery from '@/components/images/ProductImageGallery';
 
 export default function ProductDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -87,6 +88,8 @@ export default function ProductDetailsPage() {
               <Edit3 size={16} /> Edit product
             </Link>
           </div>
+
+          <ProductImageGallery imageUrl={product.imageUrl} productName={product.name} />
 
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm md:p-7">
             <dl className="grid gap-5 sm:grid-cols-2">

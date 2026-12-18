@@ -5,7 +5,7 @@ import { Product, productAPI } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
 import AddToCartButton from '@/components/storefront/AddToCartButton';
 import { ArrowRight, LayoutDashboard, Loader2, Package, Search, ShieldCheck } from 'lucide-react';
-import Image from 'next/image';
+import ImagePreview from '@/components/images/ImagePreview';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -216,6 +216,7 @@ export default function Home() {
 
   const storeName = business?.name || tenant.name;
   const primaryColor = tenant.primaryColor || '#b45309';
+  const storeBanner = business?.bannerUrl;
 
   return (
     <div className="bg-white">
@@ -251,15 +252,23 @@ export default function Home() {
               Browse products
             </a>
           </div>
-          <div className="hidden min-h-64 items-center justify-center rounded-3xl border border-white/15 bg-white/5 p-8 text-center lg:flex">
-            <div>
-              <span className="text-6xl font-semibold" aria-hidden="true">
+          <div className="relative flex min-h-48 overflow-hidden rounded-3xl border border-white/15 bg-white/5 p-8 text-center sm:min-h-64">
+            {storeBanner ? (
+              <>
+                <ImagePreview
+                  src={storeBanner}
+                  alt={`${storeName} store banner`}
+                  variant="banner"
+                  fill
+                  className="rounded-none"
+                />
+                <div className="absolute inset-0 bg-slate-950/25" />
+              </>
+            ) : (
+              <span className="relative m-auto text-6xl font-semibold" aria-hidden="true">
                 {storeName.trim().charAt(0).toUpperCase()}
               </span>
-              <p className="mt-4 text-sm text-slate-300">
-                Store banners are not available from the current backend API.
-              </p>
-            </div>
+            )}
           </div>
         </div>
       </section>
@@ -359,15 +368,14 @@ export default function Home() {
                   className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:-translate-y-1 hover:shadow-xl"
                 >
                   <Link href={`/products/${product.id}`} className="block">
-                    <div className="relative `aspect-[4/3]` overflow-hidden bg-slate-100">
+                    <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
                       {product.imageUrl ? (
-                        <Image
+                        <ImagePreview
                           src={product.imageUrl}
                           alt={product.name}
+                          variant="product"
                           fill
-                          unoptimized
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                          className="object-cover transition duration-300 group-hover:scale-105"
+                          className="rounded-none transition duration-300 group-hover:scale-105"
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center text-sm text-slate-400">

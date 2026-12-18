@@ -34,6 +34,30 @@ and, where noted, live responses from `http://localhost:8080`.
 | `PUT /api/profile`                                     | Authenticated               | `UpdateProfileRequest`               | `200 UserProfileResponse`; updates full name and phone.                                                                                                |
 | `PUT /api/profile/password`                            | Authenticated               | `ChangePasswordRequest`              | `204`; verifies the current password and saves the new password.                                                                                       |
 
+### Media endpoints (verified Phase 8 backend contract)
+
+All upload, replace, association, and delete operations require an ADMIN token
+for the currently resolved tenant. Multipart requests use one file part named
+`image`; accepted formats are JPEG, PNG, and WebP, with a default 5 MiB limit.
+The frontend must not send a tenant ID or set the multipart boundary itself.
+
+| Method and path                          | Request           | Response / behavior                                                                                           |
+| ---------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `POST /api/business/logo`                | Multipart `image` | Replaces and publishes the tenant business logo; returns media metadata and updates `Business.logoUrl`.       |
+| `POST /api/business/banner`              | Multipart `image` | Replaces and publishes the tenant business banner; returns media metadata.                                    |
+| `POST /api/products/{productId}/image`   | Multipart `image` | Replaces the product's single image; returns media metadata.                                                  |
+| `DELETE /api/products/{productId}/image` | None              | Removes the product image association and stored media; `204`.                                                |
+| `POST /api/media?category={category}`    | Multipart `image` | Creates private, unassociated media for one of the defined categories.                                        |
+| `PUT /api/media/{mediaId}`               | Multipart `image` | Replaces a tenant-owned media item without changing its association.                                          |
+| `DELETE /api/media/{mediaId}`            | None              | Deletes tenant-owned media and clears supported business/product associations; `204`.                         |
+| `GET /api/media/{mediaId}`               | None              | Returns image bytes only for the resolved tenant and an intentionally published association; otherwise `404`. |
+
+`GET /api/business` includes `bannerUrl`; product responses retain the existing
+`imageUrl` field. The backend supports one product image, not a gallery. It
+defines `CATEGORY_IMAGE` and `ABOUT_IMAGE` upload categories but has no
+association or retrieval-by-page/category contract for those images, so the
+frontend does not present them as persistent category/About content.
+
 ### Source references
 
 - [AuthController](https://github.com/sabbirhosssen/Multi_tenant_Ecommerce_backend/blob/1314786ba8600a12c55917f1674fe7abba3bff13/src/main/java/com/sabbirhosssen/saas_ecommerce_backend/controller/AuthController.java)

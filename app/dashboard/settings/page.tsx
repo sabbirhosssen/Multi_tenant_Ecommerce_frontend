@@ -5,10 +5,19 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { businessAPI, Business, BusinessRequest } from '@/lib/api';
+import {
+  businessAPI,
+  Business,
+  BusinessRequest,
+  getMediaIdFromUrl,
+  mediaAPI,
+  UploadProgressHandler,
+} from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
 import EmptyState from '@/components/dashboard/EmptyState';
 import CourierIntegrationsPlaceholder from '@/components/dashboard/CourierIntegrationsPlaceholder';
+import StoreBanner from '@/components/images/StoreBanner';
+import StoreLogo from '@/components/images/StoreLogo';
 
 const fieldClassName =
   'mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10';
@@ -67,6 +76,7 @@ export default function StoreSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [hasBusinessProfile, setHasBusinessProfile] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -75,6 +85,7 @@ export default function StoreSettingsPage() {
       .then((business) => {
         if (active) {
           setForm(toForm(business));
+          setBannerUrl(business.bannerUrl);
           setHasBusinessProfile(true);
         }
       })
@@ -116,12 +127,48 @@ export default function StoreSettingsPage() {
         ? await businessAPI.update(request)
         : await businessAPI.create(request);
       setForm(toForm(saved));
+      setBannerUrl(saved.bannerUrl);
       setHasBusinessProfile(true);
       toast.success('Business profile saved.');
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Could not save business settings.'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadBusinessImage = async (
+    kind: 'logo' | 'banner',
+    file: File,
+    onProgress: UploadProgressHandler,
+  ) => {
+    const saved = await businessAPI.uploadImage(kind, file, onProgress);
+    if (kind === 'logo') {
+      setForm((current) => ({ ...current, logoUrl: saved.url }));
+    } else {
+      setBannerUrl(saved.url);
+    }
+    return saved.url;
+  };
+
+  const removeBusinessImage = async (kind: 'logo' | 'banner') => {
+    const imageUrl = kind === 'logo' ? form.logoUrl : bannerUrl;
+    const mediaId = getMediaIdFromUrl(imageUrl);
+
+    if (mediaId) {
+      await mediaAPI.delete(mediaId);
+      if (kind === 'logo') {
+        setForm((current) => ({ ...current, logoUrl: '' }));
+      } else {
+        setBannerUrl(null);
+      }
+      return;
+    } else if (kind === 'logo') {
+      const saved = await businessAPI.update({ ...toRequest(form), logoUrl: '' });
+      setForm(toForm(saved));
+      setBannerUrl(saved.bannerUrl);
+    } else {
+      throw new Error('This banner is not a backend-managed media image.');
     }
   };
 
@@ -148,7 +195,8 @@ export default function StoreSettingsPage() {
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
             These fields update the business profile for the already-resolved tenant. Store
             provisioning, subdomain changes, themes, currency, shipping, and publishing are not
-            supported by the backend APIs.
+            supported by the backend APIs. Store logo and banner images are saved separately using
+            the tenant-scoped media endpoints.
           </div>
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -263,6 +311,33 @@ export default function StoreSettingsPage() {
               </button>
             </div>
           </form>
+          {hasBusinessProfile ? (
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-xl font-semibold text-slate-950">Store branding</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-500">
+                  Uploads support JPEG, PNG, or WebP images up to the backend&apos;s default 5 MiB
+                  limit. The backend verifies content and ownership before updating the storefront.
+                </p>
+              </div>
+              <StoreLogo
+                imageUrl={form.logoUrl}
+                disabled={saving}
+                onUpload={(file, onProgress) => uploadBusinessImage('logo', file, onProgress)}
+                onRemove={() => removeBusinessImage('logo')}
+              />
+              <StoreBanner
+                imageUrl={bannerUrl}
+                disabled={saving}
+                onUpload={(file, onProgress) => uploadBusinessImage('banner', file, onProgress)}
+                onRemove={() => removeBusinessImage('banner')}
+              />
+            </section>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-600">
+              Create the business profile before managing its logo and banner.
+            </div>
+          )}
           <CourierIntegrationsPlaceholder />
         </>
       )}

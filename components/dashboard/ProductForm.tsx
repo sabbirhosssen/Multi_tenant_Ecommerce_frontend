@@ -4,8 +4,15 @@ import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Product, ProductInput, productAPI } from '@/lib/api';
+import {
+  Product,
+  ProductInput,
+  productAPI,
+  productImageAPI,
+  UploadProgressHandler,
+} from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
+import ProductImageUploader from '@/components/images/ProductImageUploader';
 
 interface ProductFormProps {
   mode: 'create' | 'edit';
@@ -18,6 +25,8 @@ const fieldClassName =
 export default function ProductForm({ mode, product }: ProductFormProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [imageUploadProgress, setImageUploadProgress] = useState(0);
   const [form, setForm] = useState({
     name: product?.name ?? '',
     description: product?.description ?? '',
@@ -74,14 +83,33 @@ export default function ProductForm({ mode, product }: ProductFormProps) {
       sku: product?.sku ?? form.sku.trim(),
       stockQuantity,
       category: form.category.trim() || null,
-      imageUrl: product ? product.imageUrl : form.imageUrl.trim() || null,
+      imageUrl: product
+        ? product.imageUrl
+        : selectedImageFile
+          ? null
+          : form.imageUrl.trim() || null,
       isActive: form.isActive,
     };
 
     setSaving(true);
     try {
       if (mode === 'create') {
-        await productAPI.create(payload);
+        const created = await productAPI.create(payload);
+        if (selectedImageFile) {
+          try {
+            await productImageAPI.replace(created.id, selectedImageFile, setImageUploadProgress);
+          } catch (imageError) {
+            toast.error(
+              `Product created, but its image could not be uploaded. ${getApiErrorMessage(
+                imageError,
+                'Try adding the image from the edit page.',
+              )}`,
+              { duration: 7000 },
+            );
+            router.push(`/dashboard/products/${created.id}/edit`);
+            return;
+          }
+        }
         toast.success('Product created.');
       } else if (product) {
         await productAPI.update(product.id, payload);
@@ -170,7 +198,7 @@ export default function ProductForm({ mode, product }: ProductFormProps) {
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        <label className="text-sm font-medium text-slate-700">
+        <label className="text-sm font-medium text-slate-700 md:col-span-2">
           Category
           <input
             name="category"
@@ -183,23 +211,56 @@ export default function ProductForm({ mode, product }: ProductFormProps) {
             Categories are stored as product text; a category management API is not available.
           </span>
         </label>
-        <label className="text-sm font-medium text-slate-700">
-          Product image URL
+      </div>
+
+      {mode === 'edit' && product ? (
+        <ProductImageUploader
+          imageUrl={form.imageUrl}
+          disabled={saving}
+          onUpload={async (file: File, onProgress: UploadProgressHandler) => {
+            const media = await productImageAPI.replace(product.id, file, onProgress);
+            setForm((current) => ({ ...current, imageUrl: media.url }));
+            return media.url;
+          }}
+          onRemove={async () => {
+            await productImageAPI.remove(product.id);
+            setForm((current) => ({ ...current, imageUrl: '' }));
+          }}
+        />
+      ) : (
+        <ProductImageUploader
+          imageUrl={form.imageUrl}
+          deferredUpload
+          disabled={saving}
+          saving={saving && Boolean(selectedImageFile)}
+          uploadProgress={imageUploadProgress}
+          onFileSelected={(file) => {
+            setSelectedImageFile(file);
+            if (file) setForm((current) => ({ ...current, imageUrl: '' }));
+          }}
+        />
+      )}
+
+      {mode === 'create' && (
+        <label className="block text-sm font-medium text-slate-700">
+          Or use an existing image URL
           <input
             type="url"
             name="imageUrl"
             value={form.imageUrl}
-            onChange={handleChange}
-            disabled={mode === 'edit'}
+            onChange={(event) => {
+              handleChange(event);
+              setSelectedImageFile(null);
+            }}
+            disabled={saving || Boolean(selectedImageFile)}
             className={fieldClassName}
           />
           <span className="mt-1.5 block text-xs font-normal text-slate-500">
-            {mode === 'edit'
-              ? 'Image URL editing is not supported by the current update API.'
-              : 'Image upload is unavailable; provide a URL if the image is hosted elsewhere.'}
+            Existing externally hosted image URLs remain supported. Uploaded files are verified and
+            associated by the backend.
           </span>
         </label>
-      </div>
+      )}
 
       <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4">
         <input

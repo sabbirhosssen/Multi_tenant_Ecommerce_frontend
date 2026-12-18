@@ -27,5 +27,21 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
     return 'You do not have permission to perform this action.';
   }
 
+  if (error.response.status === 404) {
+    return 'The requested store, product, or image is no longer available.';
+  }
+
+  if (error.response.status === 413) {
+    return "This image is larger than the server's maximum allowed size.";
+  }
+
+  if (error.response.status === 415) {
+    return 'Use a JPEG, PNG, or WebP image.';
+  }
+
+  if (error.response.status === 409) {
+    return 'This image is already associated with another item.';
+  }
+
   return fallback;
 }

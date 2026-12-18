@@ -7,7 +7,7 @@ import { getApiErrorMessage } from '@/lib/api-errors';
 import { useCart } from '@/lib/store';
 import axios from 'axios';
 import { ArrowLeft, CheckCircle2, MapPin, ShieldAlert } from 'lucide-react';
-import Image from 'next/image';
+import ImagePreview from '@/components/images/ImagePreview';
 import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -563,18 +563,11 @@ export default function Checkout() {
           <ul className="space-y-4">
             {tenantItems.map(({ product, quantity }) => (
               <li key={product.id} className="flex gap-3">
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white">
-                  {product.imageUrl && (
-                    <Image
-                      src={product.imageUrl}
-                      alt={product.name}
-                      fill
-                      unoptimized
-                      sizes="64px"
-                      className="object-cover"
-                    />
-                  )}
-                </div>
+                <ImagePreview
+                  src={product.imageUrl}
+                  alt={product.name}
+                  className="h-16 w-16 shrink-0 rounded-lg bg-white"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-sm font-medium text-slate-900">{product.name}</p>
                   <p className="mt-1 text-xs text-slate-500">

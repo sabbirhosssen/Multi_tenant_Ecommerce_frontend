@@ -1,7 +1,7 @@
 'use client';
 
 import { useStorefront } from '@/components/storefront/StorefrontProvider';
-import Image from 'next/image';
+import ImagePreview from '@/components/images/ImagePreview';
 
 export default function AboutPage() {
   const { status, tenant, business, businessError, retry } = useStorefront();
@@ -9,16 +9,28 @@ export default function AboutPage() {
   if (status !== 'ready' || !tenant) return null;
 
   const storeName = business?.name || tenant.name;
-  const logo = business?.logoUrl || tenant.logo;
-  const imageLogo = logo && /^(https?:\/\/|\/)/i.test(logo) ? logo : null;
+  const imageLogo = business?.logoUrl || tenant.logo;
+  const banner = business?.bannerUrl;
   const address = business
     ? [business.address, business.city, business.country].filter(Boolean).join(', ')
     : '';
 
   return (
     <div className="bg-white">
-      <section className="bg-slate-950 px-4 py-16 text-white sm:px-6 sm:py-20 lg:px-8">
-        <div className="mx-auto max-w-5xl">
+      <section className="relative isolate overflow-hidden bg-slate-950 px-4 py-16 text-white sm:px-6 sm:py-20 lg:px-8">
+        {banner && (
+          <>
+            <ImagePreview
+              src={banner}
+              alt={`${storeName} store banner`}
+              variant="banner"
+              fill
+              className="z-0 rounded-none"
+            />
+            <div className="absolute inset-0 z-[1] bg-slate-950/75" />
+          </>
+        )}
+        <div className="relative z-10 mx-auto max-w-5xl">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-300">
             About this store
           </p>
@@ -34,13 +46,11 @@ export default function AboutPage() {
       <section className="mx-auto grid max-w-5xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[0.8fr_1.2fr] lg:px-8 lg:py-16">
         <div className="flex min-h-56 items-center justify-center rounded-3xl border border-slate-200 bg-slate-50 p-8">
           {imageLogo ? (
-            <Image
+            <ImagePreview
               src={imageLogo}
               alt={`${storeName} logo`}
-              width={220}
-              height={220}
-              unoptimized
-              className="max-h-48 w-auto object-contain"
+              variant="square"
+              className="h-48 w-48 rounded-2xl"
             />
           ) : (
             <div className="text-center">

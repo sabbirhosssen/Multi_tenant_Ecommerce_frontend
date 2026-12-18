@@ -90,9 +90,24 @@ export interface Business {
   city: string | null;
   country: string | null;
   logoUrl: string | null;
+  bannerUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export type MediaCategory =
+  'STORE_LOGO' | 'STORE_BANNER' | 'PRODUCT_IMAGE' | 'CATEGORY_IMAGE' | 'ABOUT_IMAGE';
+
+export interface MediaResponse {
+  id: number;
+  category: MediaCategory;
+  contentType: string;
+  fileSize: number;
+  url: string;
+  createdAt: string;
+}
+
+export type UploadProgressHandler = (percentage: number) => void;
 
 export interface BusinessRequest {
   name: string;
@@ -325,6 +340,49 @@ class APIClient {
     await this.client.delete(`/products/${id}`);
   }
 
+  async replaceProductImage(
+    id: number,
+    image: File,
+    onProgress?: UploadProgressHandler,
+  ): Promise<MediaResponse> {
+    const body = new FormData();
+    body.append('image', image);
+    const response = await this.client.post(`/products/${id}/image`, body, {
+      headers: { 'Content-Type': undefined },
+      onUploadProgress: (event) => {
+        if (event.total && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      },
+    });
+    return response.data;
+  }
+
+  async removeProductImage(id: number): Promise<void> {
+    await this.client.delete(`/products/${id}/image`);
+  }
+
+  async deleteMedia(id: number): Promise<void> {
+    await this.client.delete(`/media/${id}`);
+  }
+
+  async getMediaImage(id: number): Promise<Blob> {
+    const response = await this.client.get(`/media/${id}`, { responseType: 'blob' });
+    return response.data;
+  }
+
+  resolveImageUrl(value: string): string {
+    if (/^https?:\/\//i.test(value)) return value;
+    if (/^blob:/i.test(value)) return value;
+
+    try {
+      const backendOrigin = new URL(this.baseURL).origin;
+      return new URL(value, `${backendOrigin}/`).toString();
+    } catch {
+      return value;
+    }
+  }
+
   // Tenants
   async getCurrentTenant(): Promise<Tenant> {
     const response = await this.client.get('/tenants/current');
@@ -371,6 +429,24 @@ class APIClient {
 
   async getBusiness(): Promise<Business> {
     const response = await this.client.get('/business');
+    return response.data;
+  }
+
+  async uploadBusinessImage(
+    kind: 'logo' | 'banner',
+    image: File,
+    onProgress?: UploadProgressHandler,
+  ): Promise<MediaResponse> {
+    const body = new FormData();
+    body.append('image', image);
+    const response = await this.client.post(`/business/${kind}`, body, {
+      headers: { 'Content-Type': undefined },
+      onUploadProgress: (event) => {
+        if (event.total && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      },
+    });
     return response.data;
   }
 
@@ -430,6 +506,34 @@ class APIClient {
 
 export const apiClient = new APIClient();
 
+export function getMediaIdFromUrl(value: string | null | undefined): number | null {
+  if (!value) return null;
+  try {
+    const pathname = new URL(value, 'http://media.local').pathname;
+    const parsedUrl = new URL(value, 'http://media.local');
+    const backendOrigin = new URL(
+      process.env.NEXT_PUBLIC_API_URL ||
+        process.env.NEXT_PUBLIC_BACKEND_URL ||
+        'http://localhost:8080',
+    ).origin;
+    if (parsedUrl.origin !== 'http://media.local' && parsedUrl.origin !== backendOrigin) {
+      return null;
+    }
+
+    const match = pathname.match(/\/api\/media\/(\d+)\/?$/);
+    if (!match) return null;
+    const id = Number(match[1]);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveImageUrl(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  return apiClient.resolveImageUrl(value.trim());
+}
+
 // Export API methods for convenience
 export const productAPI = {
   getAll: (page: number, size: number) => apiClient.getProducts(page, size),
@@ -463,6 +567,19 @@ export const businessAPI = {
   get: () => apiClient.getBusiness(),
   create: (request: BusinessRequest) => apiClient.createBusiness(request),
   update: (request: BusinessRequest) => apiClient.updateBusiness(request),
+  uploadImage: (kind: 'logo' | 'banner', image: File, onProgress?: UploadProgressHandler) =>
+    apiClient.uploadBusinessImage(kind, image, onProgress),
+};
+
+export const mediaAPI = {
+  delete: (id: number) => apiClient.deleteMedia(id),
+  getImage: (id: number) => apiClient.getMediaImage(id),
+};
+
+export const productImageAPI = {
+  replace: (id: number, image: File, onProgress?: UploadProgressHandler) =>
+    apiClient.replaceProductImage(id, image, onProgress),
+  remove: (id: number) => apiClient.removeProductImage(id),
 };
 
 export const orderAPI = {
