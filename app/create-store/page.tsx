@@ -1,13 +1,13 @@
 'use client';
 
-import axios from 'axios';
-import Link from 'next/link';
-import { FormEvent, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Loader2, Store } from 'lucide-react';
-import { toast } from 'sonner';
-import { onboardingAPI, normalizeTenantSubdomain } from '@/lib/api';
+import { normalizeTenantSubdomain, onboardingAPI } from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/api-errors';
 import { useAuth } from '@/lib/store';
+import axios from 'axios';
+import { CheckCircle2, Loader2, Store } from 'lucide-react';
+import Link from 'next/link';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 interface StoreForm {
   storeName: string;
@@ -38,7 +38,7 @@ function tenantStoreUrl(subdomain: string): string {
   if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
     return `${window.location.protocol}//${subdomain}.localhost${port}/dashboard/settings`;
   }
-  return `${window.location.protocol}//${subdomain}.shopshoily.com/dashboard/settings`;
+  return `${window.location.protocol}//${subdomain}.hairstylerbd.shop/dashboard/settings`;
 }
 
 export default function CreateStorePage() {
@@ -238,13 +238,15 @@ export default function CreateStorePage() {
                 className="min-w-0 flex-1 rounded-l-xl px-3.5 py-3 text-sm outline-none"
               />
               <span className="hidden items-center border-l border-slate-200 px-3 text-sm text-slate-500 sm:flex">
-                .shopshoily.com
+                .hairstylerbd.shop
               </span>
             </div>
             {form.subdomain && (
               <span className="mt-2 block text-xs text-slate-500">
                 Store URL preview:{' '}
-                <span className="font-medium text-slate-700">{form.subdomain}.shopshoily.com</span>
+                <span className="font-medium text-slate-700">
+                  {form.subdomain}.hairstylerbd.shop
+                </span>
               </span>
             )}
             {subdomainMessage && (
