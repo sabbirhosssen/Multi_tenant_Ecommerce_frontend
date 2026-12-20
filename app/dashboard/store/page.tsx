@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Building2, ExternalLink, Loader2, Store } from 'lucide-react';
-import { toast } from 'sonner';
-import { businessAPI, Business, profileAPI, tenantAPI, Tenant, UserProfile } from '@/lib/api';
-import { getApiErrorMessage } from '@/lib/api-errors';
 import EmptyState from '@/components/dashboard/EmptyState';
+import { Business, businessAPI, profileAPI, Tenant, tenantAPI, UserProfile } from '@/lib/api';
+import { getApiErrorMessage } from '@/lib/api-errors';
+import { Building2, ExternalLink, Loader2, Store } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 function getTenantStoreUrl(subdomain: string): string | null {
   if (typeof window === 'undefined' || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain)) {
