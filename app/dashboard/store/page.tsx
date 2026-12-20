@@ -14,11 +14,12 @@ function getTenantStoreUrl(subdomain: string): string | null {
 
   const hostname = window.location.hostname.toLowerCase();
   const isLocalhost = hostname === 'localhost' || hostname.endsWith('.localhost');
-  const isShopshoilyDomain = hostname === 'shopshoily.com' || hostname.endsWith('.shopshoily.com');
+  const isShopshoilyDomain =
+    hostname === 'hairstylerbd.shop' || hostname.endsWith('.hairstylerbd.shop');
 
   if (!isLocalhost && !isShopshoilyDomain) return null;
 
-  const rootDomain = isLocalhost ? 'localhost' : 'shopshoily.com';
+  const rootDomain = isLocalhost ? 'localhost' : 'hairstylerbd.shop';
   const port = isLocalhost && window.location.port ? `:${window.location.port}` : '';
   const protocol = isLocalhost ? window.location.protocol : 'https:';
 
