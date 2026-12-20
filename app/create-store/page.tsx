@@ -36,9 +36,10 @@ function tenantStoreUrl(subdomain: string): string {
   const hostname = window.location.hostname.toLowerCase();
   const port = window.location.port ? `:${window.location.port}` : '';
   if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
-    return `${window.location.protocol}//${subdomain}.localhost${port}/dashboard/settings`;
+    return `${window.location.protocol}//localhost${port}/dashboard/settings`;
   }
-  return `${window.location.protocol}//${subdomain}.hairstylerbd.shop/dashboard/settings`;
+  // return `${window.location.protocol}//${subdomain}.hairstylerbd.shop/dashboard/settings`;
+  return `${window.location.protocol}//hairstylerbd.shop/dashboard/settings`;
 }
 
 export default function CreateStorePage() {
